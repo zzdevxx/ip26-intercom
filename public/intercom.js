@@ -881,21 +881,14 @@
   // WEBRTC PEER CONNECTIONS
   // ============================================================================
 
-  // Default fallback ICE config (used if server fetch fails)
+  // Default fallback ICE config (used only if the server fetch fails).
+  // Deliberately contains NO TURN credentials: the server delivers them via
+  // /api/turn-config, so the fallback is STUN-only. Never hardcode TURN
+  // username/credential in client-facing code.
   const ICE_CONFIG_DEFAULT = {
     iceServers: [
       { urls: 'stun:stun.l.google.com:19302' },
-      { urls: 'stun:stun1.l.google.com:19302' },
-      {
-        urls: 'turn:global.turn.metered.ca:80',
-        username: 'e7f3a4b2c1d9e8f6a5b4c3d2e1f0a9b8',
-        credential: 'a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6'
-      },
-      {
-        urls: 'turn:global.turn.metered.ca:443',
-        username: 'e7f3a4b2c1d9e8f6a5b4c3d2e1f0a9b8',
-        credential: 'a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6'
-      }
+      { urls: 'stun:stun1.l.google.com:19302' }
     ],
     iceCandidatePoolSize: 10
   };
