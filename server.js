@@ -30,10 +30,16 @@ const PORT_HTTP = parseInt(process.env.PORT || '3000', 10);
 const PORT_HTTPS = parseInt(process.env.PORT_HTTPS || '3443', 10);
 const HOST = process.env.HOST || '0.0.0.0';
 
-// TURN server config from env (secure, not exposed to client directly)
+// TURN server config comes strictly from the environment. There is deliberately
+// no hardcoded fallback credential: if TURN_USERNAME / TURN_CREDENTIAL are unset
+// the relay is skipped and the node falls back to STUN-only ICE. Provision the
+// Metered.ca values via env (or zz-vault), never as a committed default.
+const TURN_USERNAME = process.env.TURN_USERNAME || '';
+const TURN_CREDENTIAL = process.env.TURN_CREDENTIAL || '';
+const TURN_ENABLED = Boolean(TURN_USERNAME && TURN_CREDENTIAL);
 const TURN_CONFIG = {
-    username: process.env.TURN_USERNAME || 'e7f3a4b2c1d9e8f6a5b4c3d2e1f0a9b8',
-    credential: process.env.TURN_CREDENTIAL || 'a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6',
+    username: TURN_USERNAME,
+    credential: TURN_CREDENTIAL,
     urls: [
         'turn:global.turn.metered.ca:80',
         'turn:global.turn.metered.ca:443'
@@ -74,12 +80,16 @@ app.use(express.static(path.join(__dirname, 'public'), {
     }
 }));
 
-// TURN config endpoint - serves credentials securely from server
+// TURN config endpoint - serves credentials securely from server.
+// When TURN is not provisioned, return STUN-only so clients never receive empty
+// TURN entries with blank credentials.
 app.get('/api/turn-config', (req, res) => {
-    res.json({
-        iceServers: [
-            { urls: 'stun:stun.l.google.com:19302' },
-            { urls: 'stun:stun1.l.google.com:19302' },
+    const iceServers = [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' }
+    ];
+    if (TURN_ENABLED) {
+        iceServers.push(
             {
                 urls: TURN_CONFIG.urls[0],
                 username: TURN_CONFIG.username,
@@ -90,7 +100,10 @@ app.get('/api/turn-config', (req, res) => {
                 username: TURN_CONFIG.username,
                 credential: TURN_CONFIG.credential
             }
-        ],
+        );
+    }
+    res.json({
+        iceServers,
         iceCandidatePoolSize: 10
     });
 });
